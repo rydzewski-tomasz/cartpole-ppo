@@ -15,7 +15,11 @@ class Episode:
 
     observations: torch.Tensor  # shape (steps, 4): what the policy saw in every step
     actions: torch.Tensor  # shape (steps,): what it did
-    score: float  # sum of all rewards
+    rewards: list[float]  # what it got for it
+
+    @property
+    def score(self) -> float:
+        return sum(self.rewards)
 
 
 @torch.no_grad()  # playing only; the gradients are computed later, in `update_policy`
@@ -23,7 +27,7 @@ def play_episode(env: gym.Env, policy: nn.Module) -> Episode:
     """Play one game, drawing every action from the probabilities given by the policy."""
     observations = []
     actions = []
-    score = 0.0
+    rewards = []
     observation, _ = env.reset()
     done = False
     while not done:
@@ -32,23 +36,35 @@ def play_episode(env: gym.Env, policy: nn.Module) -> Episode:
         observations.append(observation_tensor)
         actions.append(action)
         observation, reward, terminated, truncated, _ = env.step(action.item())
-        score += float(reward)
+        rewards.append(float(reward))
         done = terminated or truncated
-    return Episode(torch.stack(observations), torch.stack(actions), score)
+    return Episode(torch.stack(observations), torch.stack(actions), rewards)
+
+
+def discounted_returns(rewards: list[float], gamma: float) -> torch.Tensor:
+    """For every step, sum the rewards from that step to the end of the game.
+
+    A reward that comes k steps later is multiplied by gamma**k. Going backwards, every value
+    is the step's own reward plus gamma times the value of the next step.
+    """
+    returns = []
+    value = 0.0
+    for reward in reversed(rewards):
+        value = reward + gamma * value
+        returns.append(value)
+    returns.reverse()  # back to the order in which the game was played
+    return torch.tensor(returns)
 
 
 def update_policy(
-    policy: nn.Module, optimizer: torch.optim.Optimizer, episodes: list[Episode]
+    policy: nn.Module, optimizer: torch.optim.Optimizer, episodes: list[Episode], gamma: float
 ) -> None:
-    """Make actions from better than average games more likely, and from worse ones less likely."""
-    average_score = statistics.mean(episode.score for episode in episodes)
-
-    # One row per step, all games together. Every step gets the rating of its whole game.
+    """Make actions followed by more reward than average more likely, and the others less likely."""
+    # One row per step, all games together.
     observations = torch.cat([episode.observations for episode in episodes])
     actions = torch.cat([episode.actions for episode in episodes])
-    ratings = torch.cat(
-        [torch.full((len(e.actions),), e.score - average_score) for e in episodes]
-    )
+    returns = torch.cat([discounted_returns(episode.rewards, gamma) for episode in episodes])
+    ratings = returns - returns.mean()
 
     log_probabilities = Categorical(logits=policy(observations)).log_prob(actions)
     loss = (-log_probabilities * ratings).mean()
@@ -64,12 +80,13 @@ def train(
     optimizer: torch.optim.Optimizer,
     updates: int,
     episodes_per_update: int,
+    gamma: float,
 ) -> list[float]:
     """Alternate between playing and learning. Returns the average score before every update."""
     average_scores = []
     for update in range(1, updates + 1):
         episodes = [play_episode(env, policy) for _ in range(episodes_per_update)]
-        update_policy(policy, optimizer, episodes)
+        update_policy(policy, optimizer, episodes, gamma)
 
         average_scores.append(statistics.mean(episode.score for episode in episodes))
         if update == 1 or update % 10 == 0:
