@@ -16,6 +16,8 @@ class Episode:
     observations: torch.Tensor  # shape (steps, 4): what the policy saw in every step
     actions: torch.Tensor  # shape (steps,): what it did
     rewards: list[float]  # what it got for it
+    final_observation: torch.Tensor  # shape (4,): the state after the last step
+    terminated: bool  # True: the pole fell or the cart left the track; False: the step limit
 
     @property
     def score(self) -> float:
@@ -38,17 +40,26 @@ def play_episode(env: gym.Env, policy: nn.Module) -> Episode:
         observation, reward, terminated, truncated, _ = env.step(action.item())
         rewards.append(float(reward))
         done = terminated or truncated
-    return Episode(torch.stack(observations), torch.stack(actions), rewards)
+    return Episode(
+        observations=torch.stack(observations),
+        actions=torch.stack(actions),
+        rewards=rewards,
+        final_observation=torch.as_tensor(observation, dtype=torch.float32),
+        terminated=terminated,
+    )
 
 
-def discounted_returns(rewards: list[float], gamma: float) -> torch.Tensor:
+def discounted_returns(
+    rewards: list[float], gamma: float, final_value: float = 0.0
+) -> torch.Tensor:
     """For every step, sum the rewards from that step to the end of the game.
 
     A reward that comes k steps later is multiplied by gamma**k. Going backwards, every value
-    is the step's own reward plus gamma times the value of the next step.
+    is the step's own reward plus gamma times the value of the next step. `final_value` stands for
+    the rewards that would have come after the last step, if the game was cut off.
     """
     returns = []
-    value = 0.0
+    value = final_value
     for reward in reversed(rewards):
         value = reward + gamma * value
         returns.append(value)
