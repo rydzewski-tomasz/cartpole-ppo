@@ -15,6 +15,7 @@ UPDATES = 100
 EPISODES_PER_UPDATE = 10
 LEARNING_RATE = 0.01
 GAMMA = 0.99
+GAE_LAMBDA = 0.95
 CRITIC_STEPS = 20
 TEST_EPISODES = 100
 
@@ -22,6 +23,7 @@ TEST_EPISODES = 100
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--gae-lambda", type=float, default=GAE_LAMBDA)
     args = parser.parse_args()
 
     torch.set_num_threads(1)  # the networks are too small to gain from more threads
@@ -32,7 +34,7 @@ def main() -> None:
     policy = PolicyNetwork()
     critic = ValueNetwork()
 
-    print(f"Training with seed {args.seed}")
+    print(f"Training with seed {args.seed}, gae_lambda {args.gae_lambda}")
     start = time.perf_counter()
     train(
         env,
@@ -43,6 +45,7 @@ def main() -> None:
         updates=UPDATES,
         episodes_per_update=EPISODES_PER_UPDATE,
         gamma=GAMMA,
+        gae_lambda=args.gae_lambda,
         critic_steps=CRITIC_STEPS,
     )
     print(f"  finished in {time.perf_counter() - start:.0f} s")
