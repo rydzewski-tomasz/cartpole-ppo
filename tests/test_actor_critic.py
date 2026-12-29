@@ -23,9 +23,7 @@ def test_advantages(gae_lambda, expected):
 
 
 def test_lambda_one_equals_return_minus_prediction():
-    advantages = generalized_advantages(
-        REWARDS, VALUES, final_value=7.0, gamma=0.9, gae_lambda=1.0
-    )
+    advantages = generalized_advantages(REWARDS, VALUES, final_value=7.0, gamma=0.9, gae_lambda=1.0)
     returns = discounted_returns(REWARDS, gamma=0.9, final_value=7.0).tolist()
     expected = [ret - value for ret, value in zip(returns, VALUES, strict=True)]
     assert advantages.tolist() == pytest.approx(expected)
