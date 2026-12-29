@@ -13,6 +13,7 @@ source = { editable = "." }
 dependencies = [
     { name = "gymnasium", extra = ["classic-control"] },
     { name = "matplotlib" },
+    { name = "pillow" },
     { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
 ]
@@ -29,6 +30,7 @@ lint = [
 requires-dist = [
     { name = "gymnasium", extras = ["classic-control"], specifier = ">=1.0" },
     { name = "matplotlib", specifier = ">=3.8" },
+    { name = "pillow", specifier = ">=10.1" },
     { name = "torch", specifier = ">=2.4", index = "https://download.pytorch.org/whl/cpu" },
 ]
 
