@@ -9,6 +9,7 @@ from matplotlib.figure import Figure
 TEXT = "#666666"
 GRID = "#e7e7e7"
 MAX_SCORE = 500
+SEED_COLORS = ["#257de0", "#f2a600", "#008a17", "#ee7fac", "#191919"]
 
 Runs = list[list[float]]  # one list of scores per seed: the average score of every iteration
 
@@ -58,17 +59,20 @@ def save_learning_curves(
     fig.savefig(path, dpi=150)
 
 
-def save_seed_panels(
-    results: dict[str, Runs], colors: dict[str, str], games_per_iteration: int, path: Path
-) -> None:
-    """Save a figure with one panel per algorithm and one line per seed."""
+def save_seed_panels(results: dict[str, Runs], games_per_iteration: int, path: Path) -> None:
+    """Save a figure with one panel per algorithm and one line per seed.
+
+    A seed has the same color in every panel. There are colors for up to five seeds.
+    """
     fig = Figure(figsize=(11, 4.2), layout="constrained")
     axes = fig.subplots(1, len(results), sharey=True)
     for ax, (name, runs) in zip(axes, results.items(), strict=True):
-        for run in runs:
-            ax.plot(games_axis(runs, games_per_iteration), run, color=colors[name], linewidth=1.5)
+        games = games_axis(runs, games_per_iteration)
+        for seed, run in enumerate(runs):
+            ax.plot(games, run, color=SEED_COLORS[seed], linewidth=1.8, label=f"seed {seed}")
         style_axes(ax, name)
-    axes[0].set_ylabel("score (one line per seed)", color=TEXT)
+    axes[0].set_ylabel("score (500 is the maximum)", color=TEXT)
+    axes[-1].legend(frameon=False, labelcolor=TEXT, loc="lower right")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)

@@ -35,11 +35,11 @@ SOLVED_WINDOW = 5
 
 OUTPUT_DIR = Path("outputs")
 RESULTS_PATH = OUTPUT_DIR / "comparison.json"
+ALGORITHMS = ["REINFORCE", "Actor-critic", "PPO", "PPO without clipping"]
 COLORS = {
     "REINFORCE": "#257de0",
     "Actor-critic": "#f47230",
     "PPO": "#00b894",
-    "PPO without clipping": "#666666",
 }
 
 
@@ -96,7 +96,7 @@ def games_to_solve(scores: list[float]) -> int | None:
 
 def print_summary(results: list[dict]) -> None:
     print(f"\nGames until the average score reached {SOLVED_SCORE}, and the final test:")
-    for algorithm in COLORS:
+    for algorithm in ALGORITHMS:
         runs = [result for result in results if result["algorithm"] == algorithm]
         games = [games_to_solve(result["scores"]) for result in runs]
         test_score = statistics.mean(result["test_score"] for result in runs)
@@ -111,7 +111,7 @@ def print_summary(results: list[dict]) -> None:
 def main() -> None:
     results = json.loads(RESULTS_PATH.read_text()) if RESULTS_PATH.exists() else []
     done = {(result["algorithm"], result["seed"]) for result in results}
-    todo = [(name, seed) for name in COLORS for seed in SEEDS if (name, seed) not in done]
+    todo = [(name, seed) for name in ALGORITHMS for seed in SEEDS if (name, seed) not in done]
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     with ProcessPoolExecutor(max_workers=WORKERS) as pool:
@@ -130,7 +130,7 @@ def main() -> None:
     print_summary(results)
     curves = {
         name: [result["scores"] for result in results if result["algorithm"] == name]
-        for name in COLORS
+        for name in ALGORITHMS
     }
     main_algorithms = ["REINFORCE", "Actor-critic", "PPO"]
     save_learning_curves(
@@ -141,7 +141,6 @@ def main() -> None:
     )
     save_seed_panels(
         {name: curves[name] for name in ["PPO without clipping", "PPO"]},
-        COLORS,
         GAMES,
         OUTPUT_DIR / "clipping.png",
     )
